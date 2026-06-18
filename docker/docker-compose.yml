@@ -1,0 +1,62 @@
+version: "3.9"
+
+services:
+  # ── Streamlit Dashboard ──────────────────────────────────────────────────────
+  dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: hebosa-dashboard
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    env_file:
+      - ../.env
+    volumes:
+      - ../hebosa_leads.db:/app/hebosa_leads.db
+      - ../exports:/app/exports
+      - ../logs:/app/logs
+    restart: unless-stopped
+    depends_on:
+      - monitor
+    networks:
+      - hebosa-net
+
+  # ── Background Monitor ───────────────────────────────────────────────────────
+  monitor:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: hebosa-monitor
+    command: ["python", "main.py", "schedule"]
+    env_file:
+      - ../.env
+    volumes:
+      - ../hebosa_leads.db:/app/hebosa_leads.db
+      - ../exports:/app/exports
+      - ../logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - hebosa-net
+
+  # ── PostgreSQL (optional, comment out if using SQLite) ───────────────────────
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: hebosa-postgres
+  #   environment:
+  #     POSTGRES_DB: hebosa_leads
+  #     POSTGRES_USER: hebosa
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   ports:
+  #     - "5432:5432"
+  #   restart: unless-stopped
+  #   networks:
+  #     - hebosa-net
+
+networks:
+  hebosa-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
